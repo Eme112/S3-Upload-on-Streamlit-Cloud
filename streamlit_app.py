@@ -8,7 +8,10 @@ import streamlit as st
 from botocore.exceptions import BotoCoreError, ClientError
 
 # Estimated price per request in USD (S3 in eu-west-1: $0.005 per 1,000 LIST requests)
-PRICES = {"list_buckets": 0.005 / 1000}
+PRICES = {
+    "list_buckets": 0.005 / 1000,
+    "put_object": 0.005 / 1000,  # PUT requests are priced like LIST requests
+}
 
 # What the app did behind the scenes while drawing the page
 under_the_hood = []
@@ -67,5 +70,28 @@ MY_BUCKET = "emerico"
 bucket_names = [bucket["Name"] for bucket in buckets]
 default_index = bucket_names.index(MY_BUCKET) if MY_BUCKET in bucket_names else 0
 selected_bucket = st.selectbox("Available Buckets", bucket_names, index=default_index)
+
+# For uploading a file to the selected bucket
+uploaded_file = st.file_uploader("Choose a file")
+if st.button("Upload"):
+    if uploaded_file is None:
+        st.warning("Choose a file first.")
+    else:
+        try:
+            start = time.perf_counter()
+            put_response = s3.put_object(
+                Bucket=selected_bucket,
+                Key=uploaded_file.name,
+                Body=uploaded_file.getvalue(),
+            )
+            latency_ms = (time.perf_counter() - start) * 1000
+            est_cost = PRICES["put_object"]
+            add_under_the_hood(
+                datetime.now(), "s3", "put_object",
+                f"request ID {put_response['ResponseMetadata']['RequestId']}, {latency_ms:.0f} ms, ~${est_cost:.6f}",
+            )
+            st.success(f"Uploaded {uploaded_file.name} to {selected_bucket}")
+        except (ClientError, BotoCoreError) as e:
+            st.error(f"Could not upload the file: {e}")
 
 display_under_the_hood()
