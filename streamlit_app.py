@@ -23,8 +23,8 @@ def display_under_the_hood():
         st.dataframe(under_the_hood, hide_index=True)
 
 
-st.set_page_config(page_title="My S3 buckets", page_icon="🪣")
-st.title("🪣 My S3 buckets")
+st.set_page_config(page_title="S3 File Manager", page_icon="🪣")
+st.title("🪣 S3 File Manager")
 
 # Stop with an error if an environment variable is missing
 required = ["APP_USERNAME", "APP_PASSWORD", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_DEFAULT_REGION"]
@@ -43,7 +43,7 @@ if username != os.environ["APP_USERNAME"] or password != os.environ["APP_PASSWOR
 try:
     s3 = boto3.client("s3")
     start = time.perf_counter()
-    response = s3.list_buckets()
+    response =  s3.list_buckets()
     latency_ms = (time.perf_counter() - start) * 1000
     est_cost = PRICES["list_buckets"]
     add_under_the_hood(
@@ -55,14 +55,17 @@ except (ClientError, BotoCoreError) as e:
     st.stop()
 
 buckets = response["Buckets"]
-st.metric("Buckets", len(buckets))
-st.dataframe(
-    [{"Name": bucket["Name"], "Created": bucket["CreationDate"]} for bucket in buckets],
-    hide_index=True,
-    column_config={"Created": st.column_config.DatetimeColumn(format="YYYY-MM-DD")},
-)
+# st.metric("Buckets", len(buckets))
+# st.dataframe(
+#     [{"Name": bucket["Name"], "Created": bucket["CreationDate"]} for bucket in buckets],
+#     hide_index=True,
+#     column_config={"Created": st.column_config.DatetimeColumn(format="YYYY-MM-DD")},
+# )
 
-st.subheader("Buckets created per day")
-st.bar_chart(Counter(bucket["CreationDate"].date() for bucket in buckets))
+# This is for preselecting my bucket
+MY_BUCKET = "emerico"
+bucket_names = [bucket["Name"] for bucket in buckets]
+default_index = bucket_names.index(MY_BUCKET) if MY_BUCKET in bucket_names else 0
+selected_bucket = st.selectbox("Available Buckets", bucket_names, index=default_index)
 
 display_under_the_hood()
