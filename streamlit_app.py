@@ -7,11 +7,13 @@ import boto3
 import streamlit as st
 from botocore.exceptions import BotoCoreError, ClientError
 
-# Estimated price per request in USD (S3 in eu-west-1: $0.005 per 1,000 LIST requests)
+# Estimated price per request in USD for S3 Standard in eu-west-1 (source: https://aws.amazon.com/s3/pricing/)
+PUT_COPY_POST_LIST_PRICE = 0.005  # Price for Europe (Ireland) = eu-west-1
+
 PRICES = {
-    "list_buckets": 0.005 / 1000,
-    "put_object": 0.005 / 1000,  # PUT requests are priced like LIST requests
-    "list_objects_v2": 0.005 / 1000,
+    "list_buckets": PUT_COPY_POST_LIST_PRICE / 1000,
+    "put_object": PUT_COPY_POST_LIST_PRICE / 1000,
+    "list_objects_v2": PUT_COPY_POST_LIST_PRICE / 1000,
     "delete_object": 0.0,  # DELETE requests are free
 }
 
