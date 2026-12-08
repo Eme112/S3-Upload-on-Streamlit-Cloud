@@ -11,6 +11,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 PRICES = {
     "list_buckets": 0.005 / 1000,
     "put_object": 0.005 / 1000,  # PUT requests are priced like LIST requests
+    "list_objects_v2": 0.005 / 1000,
 }
 
 # What the app did behind the scenes while drawing the page
@@ -93,5 +94,29 @@ if st.button("Upload"):
             st.success(f"Uploaded {uploaded_file.name} to {selected_bucket}")
         except (ClientError, BotoCoreError) as e:
             st.error(f"Could not upload the file: {e}")
+
+# List the files in the selected bucket
+st.subheader(f"Files in {selected_bucket}")
+try:
+    start = time.perf_counter()
+    list_response = s3.list_objects_v2(Bucket=selected_bucket)
+    latency_ms = (time.perf_counter() - start) * 1000
+    est_cost = PRICES["list_objects_v2"]
+    add_under_the_hood(
+        datetime.now(), "s3", "list_objects_v2",
+        f"request ID {list_response['ResponseMetadata']['RequestId']}, {latency_ms:.0f} ms, ~${est_cost:.6f}",
+    )
+    files = list_response.get("Contents", [])
+except (ClientError, BotoCoreError) as e:
+    st.error(f"Could not list the files: {e}")
+else:
+    if files:
+        st.dataframe(
+            [{"Name": f["Key"], "Size (bytes)": f["Size"], "Last modified": f["LastModified"]} for f in files],
+            hide_index=True,
+            column_config={"Last modified": st.column_config.DatetimeColumn(format="YYYY-MM-DD HH:mm:ss")},
+        )
+    else:
+        st.info("This bucket is empty.")
 
 display_under_the_hood()
