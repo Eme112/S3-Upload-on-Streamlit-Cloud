@@ -1,5 +1,10 @@
 # S3 File Manager
 
+**Authors**: 
+* Emérico Pedraza
+* Sebastián Sesma
+* Shehryar Hassan
+
 A small [Streamlit](https://streamlit.io) app, behind a login, to upload files to an Amazon S3 bucket, list what is in it and delete files. Homework 3 for ECBS-5147 Data Engineering: Cloud Computing and Managed AI Services (CEU).
 
 It extends the [s3-list example](https://github.com/CEU-Economics-and-Business/ECBS-5147-DE1-streamlit-s3-list).
