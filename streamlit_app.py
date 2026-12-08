@@ -29,6 +29,7 @@ def display_under_the_hood():
     with st.expander("Under the hood"):
         st.dataframe(under_the_hood, hide_index=True)
 
+
 def list_files(bucket):
     """List the files in a bucket and log the call. Returns a list, or None if the call failed."""
     try:
@@ -44,6 +45,7 @@ def list_files(bucket):
     except (ClientError, BotoCoreError) as e:
         st.error(f"Could not list the files: {e}")
         return None
+
 
 def file_rows(files):
     return [{"Name": f["Key"], "Size (bytes)": f["Size"], "Last modified": f["LastModified"]} for f in files]
@@ -61,6 +63,7 @@ def draw_files_table(area, files):
         on_select="rerun",
         selection_mode="single-row",
     )
+
 
 st.set_page_config(page_title="S3 File Manager", page_icon="🪣")
 st.title("🪣 S3 File Manager")
@@ -82,7 +85,7 @@ if username != os.environ["APP_USERNAME"] or password != os.environ["APP_PASSWOR
 try:
     s3 = boto3.client("s3")
     start = time.perf_counter()
-    response =  s3.list_buckets()
+    response = s3.list_buckets()
     latency_ms = (time.perf_counter() - start) * 1000
     est_cost = PRICES["list_buckets"]
     add_under_the_hood(
@@ -130,7 +133,6 @@ if st.button("Upload"):
         except (ClientError, BotoCoreError) as e:
             st.error(f"Could not upload the file: {e}")
 
-# List the files in the selected folder, and let the user delete one
 # List the files; select a row in the table to delete that file
 st.subheader(f"Files in {selected_bucket}")
 table_area = st.empty()
