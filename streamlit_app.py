@@ -12,6 +12,7 @@ PRICES = {
     "list_buckets": 0.005 / 1000,
     "put_object": 0.005 / 1000,  # PUT requests are priced like LIST requests
     "list_objects_v2": 0.005 / 1000,
+    "delete_object": 0.0,  # DELETE requests are free
 }
 
 # What the app did behind the scenes while drawing the page
@@ -26,6 +27,38 @@ def display_under_the_hood():
     with st.expander("Under the hood"):
         st.dataframe(under_the_hood, hide_index=True)
 
+def list_files(bucket):
+    """List the files in a bucket and log the call. Returns a list, or None if the call failed."""
+    try:
+        start = time.perf_counter()
+        list_response = s3.list_objects_v2(Bucket=bucket)
+        latency_ms = (time.perf_counter() - start) * 1000
+        est_cost = PRICES["list_objects_v2"]
+        add_under_the_hood(
+            datetime.now(), "s3", "list_objects_v2",
+            f"request ID {list_response['ResponseMetadata']['RequestId']}, {latency_ms:.0f} ms, ~${est_cost:.6f}",
+        )
+        return list_response.get("Contents", [])
+    except (ClientError, BotoCoreError) as e:
+        st.error(f"Could not list the files: {e}")
+        return None
+
+def file_rows(files):
+    return [{"Name": f["Key"], "Size (bytes)": f["Size"], "Last modified": f["LastModified"]} for f in files]
+
+
+def draw_files_table(area, files):
+    """Draw the files table in `area`. Returns the selection event, or None if there is nothing to select."""
+    if not files:
+        area.info("This bucket is empty.")
+        return None
+    return area.dataframe(
+        file_rows(files),
+        hide_index=True,
+        column_config={"Last modified": st.column_config.DatetimeColumn(format="YYYY-MM-DD HH:mm:ss")},
+        on_select="rerun",
+        selection_mode="single-row",
+    )
 
 st.set_page_config(page_title="S3 File Manager", page_icon="🪣")
 st.title("🪣 S3 File Manager")
@@ -95,28 +128,31 @@ if st.button("Upload"):
         except (ClientError, BotoCoreError) as e:
             st.error(f"Could not upload the file: {e}")
 
-# List the files in the selected bucket
+# List the files in the selected folder, and let the user delete one
+# List the files; select a row in the table to delete that file
 st.subheader(f"Files in {selected_bucket}")
-try:
-    start = time.perf_counter()
-    list_response = s3.list_objects_v2(Bucket=selected_bucket)
-    latency_ms = (time.perf_counter() - start) * 1000
-    est_cost = PRICES["list_objects_v2"]
-    add_under_the_hood(
-        datetime.now(), "s3", "list_objects_v2",
-        f"request ID {list_response['ResponseMetadata']['RequestId']}, {latency_ms:.0f} ms, ~${est_cost:.6f}",
-    )
-    files = list_response.get("Contents", [])
-except (ClientError, BotoCoreError) as e:
-    st.error(f"Could not list the files: {e}")
-else:
-    if files:
-        st.dataframe(
-            [{"Name": f["Key"], "Size (bytes)": f["Size"], "Last modified": f["LastModified"]} for f in files],
-            hide_index=True,
-            column_config={"Last modified": st.column_config.DatetimeColumn(format="YYYY-MM-DD HH:mm:ss")},
-        )
-    else:
-        st.info("This bucket is empty.")
+table_area = st.empty()
+files = list_files(selected_bucket)
+
+if files is not None:
+    event = draw_files_table(table_area, files)
+    if event and event.selection.rows:
+        file_to_delete = files[event.selection.rows[0]]["Key"]
+        if st.button(f"Delete {file_to_delete}"):
+            try:
+                start = time.perf_counter()
+                delete_response = s3.delete_object(Bucket=selected_bucket, Key=file_to_delete)
+                latency_ms = (time.perf_counter() - start) * 1000
+                est_cost = PRICES["delete_object"]
+                add_under_the_hood(
+                    datetime.now(), "s3", "delete_object",
+                    f"request ID {delete_response['ResponseMetadata']['RequestId']}, {latency_ms:.0f} ms, ~${est_cost:.6f}",
+                )
+                st.success(f"Deleted {file_to_delete} from {selected_bucket}")
+                new_files = list_files(selected_bucket)
+                if new_files is not None:
+                    draw_files_table(table_area, new_files)  # redraw in the same spot
+            except (ClientError, BotoCoreError) as e:
+                st.error(f"Could not delete the file: {e}")
 
 display_under_the_hood()
